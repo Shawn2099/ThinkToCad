@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import shutil
@@ -107,10 +108,29 @@ def run_orca(
 def read_gcode(path: Path) -> dict[str, str]:
     """The settings, time and weight OrcaSlicer recorded in a G-code file."""
     values: dict[str, str] = {}
+    relative, fed = False, 0.0
     with path.open(encoding="utf-8", errors="replace") as handle:
         for line in handle:
-            if line.startswith(";"):
+            if line.startswith("M83"):
+                relative = True
+            elif line.startswith("M82"):
+                relative = False
+            elif relative and line.startswith(("G1 ", "G2 ", "G3 ")):
+                push = re.search(r" E(-?\d*\.?\d+)", line.split(";")[0])
+                fed += float(push.group(1)) if push else 0.0
+            elif line.startswith(";"):
                 match = re.match(r"^; ([\w \[\]().]+?) = (.*)$", line.rstrip())
                 if match:
                     values[match.group(1)] = match.group(2)
+                else:  # Bambu's header: "; model printing time: 30m; total estimated time: 36m"
+                    for key, value in re.findall(r"; ?(total [\w \[\]]+?) ?: ([^;\n]+)", line):
+                        values.setdefault(key, value.strip())
+    if "total filament used [g]" not in values and fed > 0:  # Bambu files leave it out
+        try:
+            width, density = (float(values[k].split(",")[0])
+                              for k in ("filament_diameter", "filament_density"))
+            grams = math.pi / 4 * width**2 * fed * density / 1000
+            values["total filament used [g]"] = f"{grams:.1f}"
+        except (KeyError, ValueError):
+            pass
     return values

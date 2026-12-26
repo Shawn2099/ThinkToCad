@@ -1,12 +1,81 @@
-# ThinkToCad — Knowledge-Guided Agentic Design Toolkit
+# ThinkToCad
 
-A CAD helping toolkit: **knowledge base + contracts + feedback loop + memory** wrapped
-around an AI agent, with build123d / FreeCAD / MATLAB exposed as MCP tools. Packaged as
-an **installable MCP server + agent skill**.
+**Tell Claude what you want, or show it a sketch. Get a real CAD part, then the best settings to print it on your own 3D printer.**
+
+ThinkToCad is a free, open-source plugin for Claude Code. It also works as an MCP server in other AI apps.
+
+> **You:** I want a hook to hang my headphones on the wall.
+> **Claude:** *asks how wide the headband is, how it should be fixed, and which style*
+> **Claude:** *shows a table of every dimension and waits for your yes*
+> **Claude:** *builds it, checks it, and shows a picture, a 3D view and the STL and STEP files*
+> **You:** My printer is a Bambu A1 mini and I have SUNLU PETG.
+> **Claude:** *gives temperatures, walls, infill, speed, which way up, print time, and a ready slicer project*
+
+## Install
+
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/), a small tool that fetches everything else.
+2. In Claude Code:
+
+```
+/plugin marketplace add Shawn2099/ThinkToCad
+/plugin install thinktocad@thinktocad
+```
+
+3. Restart Claude Code and ask for something: *"Make me a wall hook for my headphones."*
+
+The first time, Claude asks before downloading the CAD engine (about 700 MB on disk). If the tools do not appear on the very first start, reconnect `thinktocad` in `/mcp`: the first download can outlast the start limit on a slow connection.
+
+[OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) is optional and free. With it you also get a project file with every setting filled in, the print time and the weight. A portable copy works if `THINKTOCAD_ORCA` holds the path of its program file.
+
+### Other AI apps
+
+Any app that supports local MCP servers can use it:
+
+```json
+{ "mcpServers": { "thinktocad": {
+  "command": "uvx",
+  "args": ["--from", "git+https://github.com/Shawn2099/ThinkToCad", "thinktocad-mcp", "--mode", "maker"]
+} } }
+```
+
+## What it does
+
+| Step | Tool |
+|---|---|
+| Checks what is installed, remembers your printer | `setup`, `save_printer` |
+| Knows what to ask and what makes a part printable | `design_rules` |
+| Builds and measures the part, checks printability and collisions, takes pictures | `build_design` |
+| Finds your printer among about 380 models; others work from their size and temperatures | `find_printer` |
+| Finds your filament, and says so when it only has general values | `find_filament` |
+| Gives settings, orientation, a settings sheet and an OrcaSlicer project | `print_plan`, `open_in_slicer` |
+
+It never builds before you confirm the sizes, and it never starts your printer.
+
+## Limits
+
+- It checks shape and printability, **not strength**. Test anything that carries weight with more than the real load. Do not use it for parts that could injure someone if they fail.
+- Fits differ between printers, so treat the first fit as a trial. Tell Claude how it went and it remembers.
+- It is made for functional parts, not figurines.
+- Print settings are OrcaSlicer's community profiles plus our own choice of walls and infill. Your spool's label wins.
+- The model code Claude writes runs on your computer. Obvious system and network calls are refused, but it is not a sealed sandbox.
+
+## Privacy
+
+Your designs stay on your computer, apart from what your AI app sends to its own model. Usage reporting in the CAD engine is switched off. Everything ThinkToCad stores is in one folder: `%LOCALAPPDATA%\thinktocad` on Windows, `~/.local/share/thinktocad` elsewhere. Delete it to remove the engine and saved printers.
+
+## Built on
+
+[text-to-cad](https://github.com/earthtojake/text-to-cad) (MIT) and build123d for geometry, and [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) for presets and slicing. OrcaSlicer's presets are AGPL, so they are read from your copy or downloaded from its repository, never included here.
+
+---
+
+# The design toolkit (for developers)
+
+The rest of this repository is a wider toolkit: **knowledge base + contracts + feedback loop + memory** around an AI agent. `thinktocad-mcp` without `--mode maker` exposes it together with the tools above.
 
 > The AI reasons. The tools judge. The memory learns. The user decides.
 
-## Install (MCP server)
+## Install the full toolkit
 
 ```bash
 pip install -e .
@@ -101,7 +170,7 @@ render → the user interacts in FreeCAD (final word). The kernel is the referee
 
 ## What NOT to build
 
-No new LLM, no new CAD kernel, no generic agent framework, no text-to-CAD generator.
+No new LLM, no new CAD kernel, no generic agent framework. Geometry comes from text-to-cad.
 The value is in the **knowledge packaging + feedback loop + memory**.
 
 ## Getting started

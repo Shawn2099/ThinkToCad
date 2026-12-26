@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "thinktocad"
-version = "0.1.0"
+version = "0.2.0"
 description = "Knowledge-Guided Agentic Design Toolkit: skill + MCP servers + validators for mechanical CAD."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -36,6 +36,11 @@ thinktocad-mcp = "thinktocad.mcp.server:main"
 # scripts belong to the external MCP servers (pzfreo/build123d-mcp, neka-nat/freecad-mcp,
 # MathWorks/matlab-mcp-server). Declaring them would collide/shadow those installs.
 # ThinkToCad orchestrates them; its own entry point is `thinktocad-mcp` (added in Phase 1).
+
+# The plugin runs from its own folder (PYTHONPATH); uv only installs the dependencies, so an
+# update never has to replace a program that is still running. `pip install` is unaffected.
+[tool.uv]
+package = false
 
 [tool.setuptools]
 packages = [

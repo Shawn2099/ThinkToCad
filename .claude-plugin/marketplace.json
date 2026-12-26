@@ -1,0 +1,12 @@
+{
+  "name": "thinktocad",
+  "description": "ThinkToCad: from an idea to a part you can print",
+  "owner": { "name": "ThinkToCad contributors" },
+  "plugins": [
+    {
+      "name": "thinktocad",
+      "source": "./",
+      "description": "Describe or sketch a part and get checked CAD files, then the best print settings for your own 3D printer."
+    }
+  ]
+}

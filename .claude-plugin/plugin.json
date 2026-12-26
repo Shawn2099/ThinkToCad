@@ -1,0 +1,26 @@
+{
+  "name": "thinktocad",
+  "version": "0.2.0",
+  "description": "Describe or sketch a part and get checked CAD files, then the best print settings for your own 3D printer.",
+  "author": { "name": "ThinkToCad contributors" },
+  "homepage": "https://github.com/Shawn2099/ThinkToCad",
+  "repository": "https://github.com/Shawn2099/ThinkToCad",
+  "license": "MIT",
+  "network": { "hosts": ["pypi.org", "files.pythonhosted.org", "github.com", "codeload.github.com"] },
+  "keywords": ["cad", "3d-printing", "mcp", "build123d", "orcaslicer"],
+  "mcpServers": {
+    "cad": {
+      "command": "uv",
+      "args": [
+        "run", "--frozen", "--no-dev",
+        "--project", "${CLAUDE_PLUGIN_ROOT}",
+        "python", "-m", "thinktocad.mcp.server", "--mode", "maker"
+      ],
+      "env": {
+        "PYTHONPATH": "${CLAUDE_PLUGIN_ROOT}",
+        "UV_PROJECT_ENVIRONMENT": "${CLAUDE_PLUGIN_DATA}/venv",
+        "THINKTOCAD_OUTPUT": "${CLAUDE_PROJECT_DIR}"
+      }
+    }
+  }
+}

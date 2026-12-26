@@ -7,12 +7,18 @@ from pathlib import Path
 
 import pytest
 
-from thinktocad.printing import mesh, plan, slicers
-from thinktocad.printing.presets import Presets, match_filament, material_of
+from thinktocad.printing import mesh, plan, printers, slicers
+from thinktocad.printing.presets import Presets, condition, match_filament, material_of
 
 PRINTER = "Creality Ender-3 V3 KE 0.4 nozzle"
 IDENTITY = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
 UPRIGHT = [[1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, 1.0, 0.0]]
+
+
+@pytest.fixture(autouse=True)
+def own_home(tmp_path, monkeypatch):
+    """Never read or write the real user's saved printers."""
+    monkeypatch.setenv("THINKTOCAD_HOME", str(tmp_path / "home"))
 
 
 @pytest.fixture
@@ -25,7 +31,7 @@ def presets(tmp_path):
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(json.dumps(data), encoding="utf-8")
 
-    put(f"Creality/machine/{PRINTER}.json", name=PRINTER, printer_model="Creality Ender-3 V3 KE",
+    put(f"Creality/machine/{PRINTER}.json", name=PRINTER, instantiation="true", printer_model="Creality Ender-3 V3 KE",
         printable_area=["0x0", "220x0", "220x220", "0x220"], printable_height="245",
         default_print_profile="0.20mm Std", retraction_length=["0.5"])
     for height in ("0.12", "0.20"):
@@ -33,6 +39,21 @@ def presets(tmp_path):
             layer_height=height, initial_layer_print_height="0.2", compatible_printers=[PRINTER],
             top_shell_layers="4", bottom_shell_layers="3", outer_wall_speed="200",
             inner_wall_speed="300", sparse_infill_speed="300", initial_layer_speed="50")
+    # Others: sizes that need a question, a rule instead of a list, a comma-separated bed.
+    for name in ("Voron 2.4 250", "Voron 2.4 300"):
+        put(f"Voron/machine/{name} 0.4 nozzle.json", name=f"{name} 0.4 nozzle", instantiation="true",
+            printable_area=["0x0", "250x0", "250x250", "0x250"], printable_height="250")
+    put("Prusa/machine/sub/Prusa MK4S 0.4 Nozzle.json", name="Prusa MK4S 0.4 Nozzle", instantiation="true",
+        printable_area="0x0,250x0,250x210,0x210", printable_height="220",
+        nozzle_diameter=["0.4"], printer_notes=["PRINTER_MODEL_MK4S"])
+    for size in ("0.4", "0.6"):
+        put(f"Prusa/process/{size}.json", name=f"0.20 @MK4S {size}", instantiation="true",
+            layer_height="0.2", outer_wall_speed=size.replace("0.", "10"),
+            compatible_printers_condition=f"printer_notes=~/.*MK4S.*/ and nozzle_diameter[0]=={size}")
+    put("Prusa/filament/base.json", name="fdm_filament_pla", nozzle_temperature=["999"])
+    put("Custom/machine/m.json", name="MyMarlin 0.4 nozzle", instantiation="true")
+    put("Custom/process/m.json", name="0.20mm Standard @MyMarlin", instantiation="true",
+        compatible_printers=["MyMarlin 0.4 nozzle"], outer_wall_speed="60")
     lib = "OrcaFilamentLibrary/filament"
     put(f"{lib}/base.json", name="fdm_filament_pla", filament_type=["PLA"], instantiation="false",
         nozzle_temperature=["215"], nozzle_temperature_initial_layer=["220"],
@@ -63,7 +84,7 @@ def box(tmp_path):
 @pytest.fixture
 def no_tools(monkeypatch):
     monkeypatch.setattr(slicers, "detect", dict)
-    monkeypatch.setattr(plan, "_cad", lambda args: None)
+    monkeypatch.setattr(plan.engine, "run_json", lambda args: None)
 
 
 @pytest.mark.parametrize(
@@ -95,8 +116,11 @@ def test_presets_for_other_printers_are_hidden(presets):
 
 
 def test_printer_lookup_and_materials(presets):
-    assert presets.find_printers("ender 3 v3 ke") == [("Creality", PRINTER)]
-    assert presets.find_printers("Ender3 V3 KE", 0.6) == []
+    for asked in ("ender 3 v3 ke", "Creality Ender-3 V3 KE", PRINTER):
+        got = presets.find_printer(asked)
+        assert (got["match"], got["vendor"], got["preset"]) == ("exact", "Creality", PRINTER)
+    assert presets.find_printer("Ender3 V3 KE", 0.6)["preset"] is None
+    assert presets.find_printer("prusa mk4s")["preset"] == "Prusa MK4S 0.4 Nozzle"
     assert material_of("nylon") == "PA" and material_of("CR-PETG") == "PETG"
 
 
@@ -179,7 +203,7 @@ def test_rotation_puts_the_part_on_the_bed(box):
 def test_real_slicer_project_holds_settings_and_no_user_path(box, tmp_path, monkeypatch):
     import zipfile
 
-    monkeypatch.setattr(plan, "_cad", lambda args: None)
+    monkeypatch.setattr(plan.engine, "run_json", lambda args: None)
     got = plan.make_plan(str(box), "Ender 3 V3 KE", "eSUN PLA+", use="load_bearing",
                          output_dir=str(tmp_path / "out"))
     assert got["estimate"]["settings_confirmed_in_gcode"], got["warnings"]
@@ -189,3 +213,63 @@ def test_real_slicer_project_holds_settings_and_no_user_path(box, tmp_path, monk
             project.read(n).decode("utf-8", "replace") for n in project.namelist())
     assert config["wall_loops"] == "6" and config["sparse_infill_density"] == "100%"
     assert Path.home().name not in everything
+
+
+def test_unclear_or_unknown_printer_is_never_guessed(presets, box, no_tools):
+    got = presets.find_printer("Voron 2.4")
+    assert got["match"] == "several" and got["preset"] is None and len(got["options"]) == 2
+    with pytest.raises(plan.PlanError, match="Ask which one"):
+        plan.make_plan(str(box), "Voron 2.4", "PLA", presets=presets)
+    with pytest.raises(plan.PlanError, match="not a listed printer"):
+        plan.make_plan(str(box), "Homemade 9000", "PLA", presets=presets)
+    with pytest.raises(plan.PlanError, match="which printer"):
+        plan.make_plan(str(box), None, "PLA", presets=presets)
+
+
+def test_rules_choose_the_profile_and_library_filament_keeps_its_own_parents(presets, box, no_tools):
+    got = plan.make_plan(str(box), "Prusa MK4S", "eSUN PLA+", presets=presets)
+    assert got["settings"]["outer_wall_speed_mm_s"] == 104  # the 0.4 mm profile, not the 0.6
+    assert got["settings"]["nozzle_temp_c"] == 215  # not the maker's same-named parent (999)
+    assert got["build_volume_mm"] == [250, 210, 220]
+
+
+@pytest.mark.parametrize(
+    ("rule", "expected"),
+    [
+        ("printer_notes=~/.*MK4S.*/ and nozzle_diameter[0]==0.4", True),
+        ("printer_notes=~/.*MK4S.*/ and nozzle_diameter[0]!=0.4", False),
+        ("printer_notes!~/.*XL.*/ and (nozzle_diameter[0]==0.6 or nozzle_diameter[0]==0.4)", True),
+        ("! (nozzle_diameter[0]==0.4)", False),
+        ('printer_model=="MK4S"', True),
+        ("__import__('os')", False),
+        ("nozzle_diameter[0]==0.4 and", False),
+        ("nozzle_diameter[7]==0.4", False),
+    ],
+)
+def test_compatibility_rules(rule, expected):
+    machine = {"printer_notes": ["x", "PRINTER_MODEL_MK4S"], "nozzle_diameter": ["0.4"],
+               "printer_model": "MK4S"}
+    assert condition(rule, machine) is expected
+
+
+def test_saved_custom_printer_is_the_default_and_its_limits_hold(presets, box, no_tools):
+    printers.save({"name": "Homemade", "nozzle_mm": 0.4, "custom": True,
+                   "build_volume_mm": [100, 100, 100], "max_nozzle_c": 260, "max_bed_c": 60})
+    printers.save({"name": "homemade", "clearance_mm": 0.25})
+    assert len(printers.saved()) == 1 and printers.get(None)["max_nozzle_c"] == 260
+    got = plan.make_plan(str(box), None, "PLA", presets=presets)
+    assert got["printer"].startswith("homemade") and got["build_volume_mm"] == [100, 100, 100]
+    assert any("no ready-made profile" in w for w in got["warnings"])
+    printers.save({"name": "Homemade", "max_nozzle_c": 200})
+    with pytest.raises(plan.PlanError, match="stops at 200 C"):
+        plan.make_plan(str(box), None, "PLA", presets=presets)
+
+
+def test_bambu_gcode_header_is_read(tmp_path):
+    path = tmp_path / "b.gcode"
+    path.write_text("; model printing time: 40m 1s; total estimated time: 48m 5s\n"
+                    "M83\nG1 X1 E1000 ; E5\nG1 E-.8\nG1 E.8\nM82\nG1 E50\n"
+                    "; filament_diameter = 1.75\n; filament_density = 1.24,1.24\n; wall_loops = 4\n")
+    got = slicers.read_gcode(path)
+    assert got["total estimated time"] == "48m 5s" and got["total filament used [g]"] == "3.0"
+    assert got["wall_loops"] == "4"

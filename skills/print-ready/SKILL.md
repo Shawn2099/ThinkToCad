@@ -1,23 +1,23 @@
 ---
 name: print-ready
-description: Gives a person everything needed to 3D print a part on their own printer - nozzle and bed temperature for their filament brand, walls, infill, speeds, supports, orientation, and a slicer project with it all filled in. Use when they name a printer or filament, ask what settings or orientation to use, or when a part you designed is ready to print.
+description: Finds the best settings to print a part on the person's own 3D printer, any brand - nozzle and bed temperature for their filament, walls, infill, speed, supports, which way up, and a ready slicer project. Use when they say which printer or filament they have, ask for print or slicer settings, or want to print an STL or STEP file.
 license: MIT
 ---
 
-# Print-ready
+# Print settings for any printer
 
-Use the `thinktocad` tools. Finish a printed part with this, not with a bare STL or 3MF.
+Use the `thinktocad` tools. If they are missing, reconnect `thinktocad` in `/mcp`, or install uv and restart. This works for a part made here and for an STL or STEP file from anywhere.
 
-1. **Know three things:** the printer, the filament (brand and type), and what the part will do. Ask for whichever is missing.
-2. **`find_filament`.** On `brand_other`, ask which product it is. On `generic`, ask for the temperatures on the spool label and pass them as `nozzle_temp_c` and `bed_temp_c`. The label wins over any preset.
-3. **Set `use` honestly:**
-   - `decorative`: only looked at
-   - `general`: boxes, cases, stands
-   - `light_load`: hooks, clips, handles
-   - `load_bearing`: shelves, brackets, anything that could hurt someone or break something if it fails. Offer a stress check first.
-4. **For the last two, work out `pull_axis`:** the direction, in the model's own axes, along which the material is stretched. For an arm that bends, that is along the arm. Never guess silently; say which way you took it.
+1. **Printer.** `setup` lists saved printers: use the saved one and say so. Otherwise ask for the model and call `find_printer`.
+   - `several`: ask which one. On `exact`, still check with them if a longer name in `options` could be theirs (an "Ender 3" is often a V2 or S1).
+   - `none`: ask for build volume, top nozzle and bed temperature. Pass them to `save_printer`.
+   - Ask about the nozzle only if they changed it. Then `save_printer`.
+2. **Filament.** Ask brand and type, then `find_filament`. On `brand_other`, ask which product. On `generic`, ask for the temperatures on the spool label and pass them on. The label wins over any preset.
+3. **Use.** `decorative` (only looked at), `general` (boxes, stands), `light_load` (hooks, clips, handles), `load_bearing` (shelves, brackets).
+4. **For the last two, give `pull_axis`:** the direction, in the model's own axes, along which the material is stretched. For an arm that bends, that is along the arm. Say which way you took it.
 5. **`print_plan`,** once per part.
-6. **Tell the person,** in this order: how to place it, nozzle and bed temperature, layer height, walls, infill, supports and brim, time and weight, then every warning. Give the settings sheet and project file paths.
-7. **Offer `open_in_slicer`** if OrcaSlicer was found. If another slicer was found, say the settings must be typed in; only OrcaSlicer files are tested.
+6. **Tell them,** in this order: how to place it, nozzle and bed temperature, layer height, walls, infill, supports and brim, time and weight, then every warning. Give the paths of the settings sheet and the project file.
+7. **Offer `open_in_slicer`** if OrcaSlicer was found. With another slicer they type the settings in; only OrcaSlicer projects are made.
+8. **After they print, ask how it went.** If a fit was right, save its gap with `save_printer(clearance_mm=...)`.
 
-Never say a print has started, never start one, and never call a setting the maker's unless `match` is `exact`. Refuse to certify parts that hold a person, brakes, lifting gear, mains wiring or pressure.
+Never start a print or say one has started. Never call a value the maker's: presets come from OrcaSlicer's community profiles. Refuse to call a part safe for holding a person, brakes, lifting, mains wiring or pressure.
