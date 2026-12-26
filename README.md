@@ -1,8 +1,20 @@
 # ThinkToCad
 
-**Tell Claude what you want, or show it a sketch. Get a real CAD part, then the best settings to print it on your own 3D printer.**
+**You can picture it. You just can't draw it in CAD. Describe it instead, and print it.**
 
-ThinkToCad is a free, open-source plugin for Claude Code. It also works as an MCP server in other AI apps.
+## Why I built this
+
+I'm a computer science engineer, and I don't know CAD. I could see the part I wanted clearly in my head, but I couldn't draw it, so the idea stopped there.
+
+ThinkToCad is my solution to that. I explain what I'm imagining, in words or with a rough sketch. It asks me what a CAD engineer would ask, shows me every dimension before building, and gives me a real CAD part. Then it works out the best settings for my 3D printer.
+
+I built it for myself. If you have ideas in your head and no CAD skills, it's for you too. It is free and open source, runs as a plugin for Claude Code, and works as an MCP server in other AI apps.
+
+## What it looks like
+
+![A wall hook for headphones, designed by describing it](docs/headphone-hook.png)
+
+*This hook came from a test conversation like this one. Nobody drew anything.*
 
 > **You:** I want a hook to hang my headphones on the wall.
 > **Claude:** *asks how wide the headband is, how it should be fixed, and which style*

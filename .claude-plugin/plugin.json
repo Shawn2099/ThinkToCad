@@ -1,7 +1,7 @@
 {
   "name": "thinktocad",
   "version": "0.2.0",
-  "description": "Describe or sketch a part and get checked CAD files, then the best print settings for your own 3D printer.",
+  "description": "For people who can picture a part but can't draw it in CAD: describe or sketch it, get checked CAD files, then the best settings for your own 3D printer.",
   "author": { "name": "ThinkToCad contributors" },
   "homepage": "https://github.com/Shawn2099/ThinkToCad",
   "repository": "https://github.com/Shawn2099/ThinkToCad",
