@@ -43,6 +43,7 @@ packages = [
     "thinktocad.runtime",
     "thinktocad.mcp",
     "thinktocad.tools",
+    "thinktocad.printing",
     "thinktocad.scripts",
     "thinktocad.evals",
 ]

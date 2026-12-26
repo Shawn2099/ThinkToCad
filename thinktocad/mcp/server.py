@@ -38,7 +38,7 @@ INSTRUCTIONS = (
 
 def _register_tools() -> None:
     # Importing the modules runs their @safe_tool registrations.
-    from ..tools import contracts, knowledge, verification, visual  # noqa: F401
+    from ..tools import contracts, knowledge, printing, verification, visual  # noqa: F401
 
 
 def configure_context(*, policy: str | None = None, trace: bool = False, ablation: set[str] | None = None) -> Any:
